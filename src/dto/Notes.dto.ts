@@ -50,7 +50,7 @@ export class getnotesDto {
     message: 'Invalid notebook ID',
   })
   @IsNotEmpty({
-    message: 'Notebook ID is required',
+    message: 'Please enter valid Notebook ID',
   })
   id: string;
 }
