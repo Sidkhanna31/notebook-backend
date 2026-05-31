@@ -5,6 +5,7 @@ import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 
 import { Notes, NotesSchema } from 'src/models/Notes.models';
+import { AuthModule } from 'src/auth/auth.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { Notes, NotesSchema } from 'src/models/Notes.models';
         schema: NotesSchema,
       },
     ]),
+    AuthModule,
   ],
 
   controllers: [DashboardController],

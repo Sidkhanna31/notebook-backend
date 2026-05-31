@@ -1,9 +1,28 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
 
 import { NotesService } from './notes.service';
 
 import { getnotesDto, NotesDto } from 'src/dto/Notes.dto';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
+interface AuthRequest {
+  user: {
+    userId: string;
+    email: string;
+    role: string;
+  };
+}
+
+@UseGuards(JwtAuthGuard)
 @Controller('notes')
 export class NotesController {
   constructor(private notesService: NotesService) {}
@@ -15,16 +34,22 @@ export class NotesController {
   getNotesByStatus(
     @Param('status')
     status: string,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.getNotesByStatus(status);
+    return this.notesService.getNotesByStatus(
+      status,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   // =========================
   // GET ALL NOTES
   // =========================
   @Get('/get-all')
-  getNotes() {
-    return this.notesService.getNotes();
+  getNotes(@Request() req: AuthRequest) {
+    return this.notesService.getNotes(req.user.userId, req.user.role);
   }
 
   // =========================
@@ -34,8 +59,14 @@ export class NotesController {
   getNoteById(
     @Param()
     data: getnotesDto,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.getNoteById(data.id);
+    return this.notesService.getNoteById(
+      data.id,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   // =========================
@@ -45,8 +76,10 @@ export class NotesController {
   createNote(
     @Body()
     data: NotesDto,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.createNote(data);
+    return this.notesService.createNote(data, req.user.userId);
   }
 
   // =========================
@@ -59,8 +92,15 @@ export class NotesController {
 
     @Body()
     data: NotesDto,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.updateNote(param.id, data);
+    return this.notesService.updateNote(
+      param.id,
+      data,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   // =========================
@@ -70,8 +110,14 @@ export class NotesController {
   deleteNote(
     @Param()
     data: getnotesDto,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.deleteNote(data.id);
+    return this.notesService.deleteNote(
+      data.id,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   // =========================
@@ -83,13 +129,15 @@ export class NotesController {
     param: getnotesDto,
 
     @Body()
-    body: {
-      expected_completion_date: Date;
-    },
+    body: { expected_completion_date: Date },
+
+    @Request() req: AuthRequest,
   ) {
     return this.notesService.startProcess(
       param.id,
       body.expected_completion_date,
+      req.user.userId,
+      req.user.role,
     );
   }
 
@@ -102,11 +150,16 @@ export class NotesController {
     param: getnotesDto,
 
     @Body()
-    body: {
-      paused_until: Date;
-    },
+    body: { paused_until: Date },
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.pauseProcess(param.id, body.paused_until);
+    return this.notesService.pauseProcess(
+      param.id,
+      body.paused_until,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   // =========================
@@ -116,8 +169,14 @@ export class NotesController {
   resumeNote(
     @Param()
     param: getnotesDto,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.resumeProcess(param.id);
+    return this.notesService.resumeProcess(
+      param.id,
+      req.user.userId,
+      req.user.role,
+    );
   }
 
   // =========================
@@ -127,7 +186,13 @@ export class NotesController {
   completeNote(
     @Param()
     param: getnotesDto,
+
+    @Request() req: AuthRequest,
   ) {
-    return this.notesService.completeProcess(param.id);
+    return this.notesService.completeProcess(
+      param.id,
+      req.user.userId,
+      req.user.role,
+    );
   }
 }

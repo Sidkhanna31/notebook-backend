@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 
 import { NotesModule } from './notes/notes.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 
     NotesModule,
     DashboardModule,
+    AuthModule,
   ],
 
   controllers: [AppController],
