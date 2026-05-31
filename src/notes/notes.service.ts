@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 
@@ -17,13 +21,18 @@ export class NotesService {
     private notesModel: Model<Notes>,
   ) {}
 
+  // helper: build user filter
+  private userFilter(userId: string, role: string) {
+    return role === 'admin' ? {} : { user_id: userId };
+  }
+
   // GET ALL NOTES
-  async getNotes() {
+  async getNotes(userId: string, role: string) {
+    const filter = this.userFilter(userId, role);
+
     const all_notes = await this.notesModel
-      .find()
-      .sort({
-        createdAt: -1,
-      })
+      .find(filter)
+      .sort({ createdAt: -1 })
       .exec();
 
     const notes = all_notes.map((note) => ({
@@ -31,14 +40,11 @@ export class NotesService {
       computed_status: getComputedStatus(note),
     }));
 
-    return {
-      notes,
-      total: notes.length,
-    };
+    return { notes, total: notes.length };
   }
 
   // CREATE NOTE
-  async createNote(data: NotesDto) {
+  async createNote(data: NotesDto, userId: string) {
     const { title, short_desc, content } = data;
 
     const slug = slugify(title + ' ' + new Date().getTime(), {
@@ -52,44 +58,50 @@ export class NotesService {
       content,
       short_desc,
       title,
+      user_id: userId,
     });
 
-    return {
-      msg: 'Note created successfully',
-    };
+    return { msg: 'Note created successfully' };
   }
 
   // DELETE NOTE
-  async deleteNote(id: string) {
-    const data = await this.notesModel.findByIdAndDelete(id).exec();
+  async deleteNote(id: string, userId: string, role: string) {
+    const note = await this.notesModel.findById(id);
 
-    if (!data) {
-      return {
-        msg: 'Note not found',
-      };
+    if (!note) return { msg: 'Note not found' };
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('You can only delete your own notes');
     }
 
-    return {
-      msg: 'Note deleted successfully',
-    };
+    await this.notesModel.findByIdAndDelete(id).exec();
+
+    return { msg: 'Note deleted successfully' };
   }
 
   // GET SINGLE NOTE
-  async getNoteById(id: string) {
+  async getNoteById(id: string, userId: string, role: string) {
     const note = await this.notesModel.findById(id);
 
-    if (!note) {
-      throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundException('Note not found');
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('Access denied');
     }
 
-    return {
-      ...note.toObject(),
-      computed_status: getComputedStatus(note),
-    };
+    return { ...note.toObject(), computed_status: getComputedStatus(note) };
   }
 
   // UPDATE NOTE
-  async updateNote(id: string, data: NotesDto) {
+  async updateNote(id: string, data: NotesDto, userId: string, role: string) {
+    const note = await this.notesModel.findById(id);
+
+    if (!note) throw new NotFoundException('Note not found');
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('You can only update your own notes');
+    }
+
     const slug = slugify(data.title + ' ' + new Date().getTime(), {
       lower: true,
       replacement: '-',
@@ -98,130 +110,114 @@ export class NotesService {
 
     data['slug'] = slug;
 
-    await this.notesModel.findByIdAndUpdate(id, {
-      ...data,
-    });
+    await this.notesModel.findByIdAndUpdate(id, { ...data });
 
-    return {
-      msg: 'Note updated successfully',
-    };
+    return { msg: 'Note updated successfully' };
   }
 
   // START PROCESS
   async startProcess(
     id: string,
     expected_completion_date: Date,
+    userId: string,
+    role: string,
   ): Promise<{ msg: string }> {
     const note = await this.notesModel.findById(id);
 
-    if (!note) {
-      throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundException('Note not found');
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('Access denied');
     }
 
     await this.notesModel.findByIdAndUpdate(id, {
       started_at: new Date(),
-
       expected_completion_date: new Date(expected_completion_date),
-
       is_paused: false,
-
       paused_until: null,
-
       completed_at: null,
     });
 
-    return {
-      msg: 'Process started successfully',
-    };
+    return { msg: 'Process started successfully' };
   }
 
   // PAUSE PROCESS
-  async pauseProcess(id: string, paused_until: Date) {
+  async pauseProcess(
+    id: string,
+    paused_until: Date,
+    userId: string,
+    role: string,
+  ) {
     const note = await this.notesModel.findById(id);
 
-    if (!note) {
-      throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundException('Note not found');
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('Access denied');
     }
 
     await this.notesModel.findByIdAndUpdate(id, {
       is_paused: true,
-
       paused_until: new Date(paused_until),
     });
 
-    return {
-      msg: 'Process paused successfully',
-    };
+    return { msg: 'Process paused successfully' };
   }
 
   // RESUME PROCESS
-  async resumeProcess(id: string) {
+  async resumeProcess(id: string, userId: string, role: string) {
     const note = await this.notesModel.findById(id);
 
-    if (!note) {
-      throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundException('Note not found');
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('Access denied');
     }
 
     await this.notesModel.findByIdAndUpdate(id, {
       is_paused: false,
-
       paused_until: null,
     });
 
-    return {
-      msg: 'Process resumed successfully',
-    };
+    return { msg: 'Process resumed successfully' };
   }
 
   // COMPLETE PROCESS
-  async completeProcess(id: string) {
+  async completeProcess(id: string, userId: string, role: string) {
     const note = await this.notesModel.findById(id);
 
-    if (!note) {
-      throw new NotFoundException('Note not found');
+    if (!note) throw new NotFoundException('Note not found');
+
+    if (role !== 'admin' && note.user_id !== userId) {
+      throw new ForbiddenException('Access denied');
     }
 
     await this.notesModel.findByIdAndUpdate(id, {
       completed_at: new Date(),
-
       is_paused: false,
-
       paused_until: null,
     });
 
-    return {
-      msg: 'Process completed successfully',
-    };
+    return { msg: 'Process completed successfully' };
   }
 
   // GET NOTES BY STATUS
-  async getNotesByStatus(status: string) {
-    const notes = await this.notesModel.find().sort({
-      createdAt: -1,
-    });
+  async getNotesByStatus(status: string, userId: string, role: string) {
+    const filter = this.userFilter(userId, role);
+
+    const notes = await this.notesModel.find(filter).sort({ createdAt: -1 });
 
     if (status === 'all') {
-      return {
-        status,
-        total: notes.length,
-        notes,
-      };
+      return { status, total: notes.length, notes };
     }
 
     const now = Date.now();
 
     const filteredNotes = notes.filter((note: Notes) => {
-      // COMPLETED
-      if (status === 'completed') {
-        return !!note.completed_at;
-      }
+      if (status === 'completed') return !!note.completed_at;
 
-      // PENDING
-      if (status === 'pending') {
-        return !note.started_at;
-      }
+      if (status === 'pending') return !note.started_at;
 
-      // PAUSED
       if (status === 'paused') {
         return (
           note.is_paused &&
@@ -230,7 +226,6 @@ export class NotesService {
         );
       }
 
-      // DELAYED
       if (status === 'delayed') {
         return (
           note.expected_completion_date &&
@@ -239,7 +234,6 @@ export class NotesService {
         );
       }
 
-      // IN PROGRESS
       if (status === 'in_progress') {
         return (
           note.started_at &&
@@ -253,10 +247,6 @@ export class NotesService {
       return false;
     });
 
-    return {
-      status,
-      total: filteredNotes.length,
-      notes: filteredNotes,
-    };
+    return { status, total: filteredNotes.length, notes: filteredNotes };
   }
 }

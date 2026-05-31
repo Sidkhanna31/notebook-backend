@@ -1,0 +1,33 @@
+import {
+  IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  MinLength,
+} from 'class-validator';
+
+export class RegisterDto {
+  @IsNotEmpty({ message: 'Name is required' })
+  name: string;
+
+  @IsEmail({}, { message: 'Invalid email' })
+  @IsNotEmpty({ message: 'Email is required' })
+  email: string;
+
+  @IsNotEmpty({ message: 'Password is required' })
+  @MinLength(6, { message: 'Password must be at least 6 characters' })
+  password: string;
+
+  @IsOptional()
+  @IsIn(['user', 'admin'], { message: 'Role must be user or admin' })
+  role?: string;
+}
+
+export class LoginDto {
+  @IsEmail({}, { message: 'Invalid email' })
+  @IsNotEmpty({ message: 'Email is required' })
+  email: string;
+
+  @IsNotEmpty({ message: 'Password is required' })
+  password: string;
+}

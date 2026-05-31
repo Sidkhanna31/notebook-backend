@@ -11,10 +11,12 @@ export class DashboardService {
     private notesModel: Model<Notes>,
   ) {}
 
-  async getDashboardStats() {
+  async getDashboardStats(userId: string, role: string) {
     const now = new Date();
 
-    const notes = await this.notesModel.find();
+    const filter = role === 'admin' ? {} : { user_id: userId };
+
+    const notes = await this.notesModel.find(filter);
 
     const total_notes = notes.length;
 
